@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò Chơi Xoay Rubik - Săn Key</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131b2e;
+      --border: #23304d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --green: #4ade80;
+      --pink: #f472b6;
+      --gray: #94a3b8;
+    }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+    body {
+      background: radial-gradient(circle at top, #17203a 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+      overflow-x: hidden;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .topbar {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .title h1 {
+      font-size: 1.5rem;
+      background: linear-gradient(90deg, var(--accent), var(--pink), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 1.2rem;
+      display: grid;
+      place-items: center;
+      transition: 0.2s;
+    }
+    .icon-btn:hover { border-color: var(--accent); transform: scale(1.05); }
+
+    .game-card {
+      width: 100%;
+      max-width: 720px;
+      background: rgba(19, 27, 46, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .turn-badge {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+/* 3D RUBIK CUBE */
+    .scene {
+      width: 190px;
+      height: 190px;
+      perspective: 700px;
+      margin: 12px 0 32px;
+    }
+
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(-25deg) rotateY(35deg);
+      transition: transform 2.4s cubic-bezier(0.15, 0.85, 0.2, 1);
+    }
+
+    .face {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 6px;
+      padding: 6px;
+      background: #0a0d14;
+      border: 3px solid #0a0d14;
+      border-radius: 14px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8);
+    }
+
+    .sticker {
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.72rem;
+      color: rgba(0, 0, 0, 0.75);
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.35);
+    }
+
+    .face.front  { transform: translateZ(95px); }
+    .face.back   { transform: rotateY(180deg) translateZ(95px); }
+    .face.right  { transform: rotateY(90deg) translateZ(95px); }
+    .face.left   { transform: rotateY(-90deg) translateZ(95px); }
+    .face.top    { transform: rotateX(90deg) translateZ(95px); }
+    .face.bottom { transform: rotateX(-90deg) translateZ(95px); }
+
+    .c-red    { background: #ef4444; }
+    .c-blue   { background: #3b82f6; }
+    .c-green  { background: #22c55e; }
+    .c-yellow { background: #eab308; }
+    .c-orange { background: #f97316; }
+    .c-white  { background: #f8fafc; }
+
+    .center-label {
+      font-size: 0.8rem;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.1;
+      text-transform: uppercase;
+    }
+
+    .spin-btn {
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: white;
+      border: none;
+      padding: 14px 42px;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      box-shadow: 0 10px 25px rgba(6, 182, 212, 0.35);
+      transition: 0.2s;
+    }
+    .spin-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+    .spin-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .result-box {
+      margin-top: 22px;
+      min-height: 62px;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 14px;
+      background: rgba(11, 15, 25, 0.7);
+      border: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      text-align: center;
+    }
+    .result-box .label { font-size: 0.8rem; color: var(--muted); }
+    .result-box .value { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+
+    .history {
+      width: 100%;
+      max-width: 720px;
+      margin-top: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+padding: 18px;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .history-header h2 { font-size: 1rem; }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .link-btn:hover { color: #f87171; }
+
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+    .chip.r-1key { border-color: #38bdf8; color: #38bdf8; }
+    .chip.r-2key { border-color: #4ade80; color: #4ade80; }
+    .chip.r-5key { border-color: #facc15; color: #facc15; }
+    .chip.r-nit  { border-color: #64748b; color: #94a3b8; }
+/* MODAL CÀI ĐẶT KỊCH BẢN */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      place-items: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-desc {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .form-row input, .form-row select {
+      background: #0b0f19;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+    .form-row input { width: 110px; }
+    .form-row select { flex: 1; }
+
+    .btn-small {
+      background: var(--accent);
+      color: #0b0f19;
+      border: none;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    .rule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .rule-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0b0f19;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+
+  <header class="topbar">
+    <div class="title">
+      <h1>Xoay Rubik Săn Key</h1>
+      <p>Phần thưởng: 1 key • 2 key • 5 key • Nịt</p>
+    </div>
+    <button class="icon-btn" id="open-settings" title="Cài đặt kịch bản">⚙️</button>
+  </header>
+
+  <main class="game-card">
+    <div class="turn-badge">Lượt xoay tiếp theo: #<span id="next-turn">1</span></div>
+
+    <div class="scene">
+      <div class="cube" id="cube">
+        <div class="face front"  data-face="front"></div>
+        <div class="face back"   data-face="back"></div>
+        <div class="face right"  data-face="right"></div>
+        <div class="face left"   data-face="left"></div>
+        <div class="face top"    data-face="top"></div>
+        <div class="face bottom" data-face="bottom"></div>
+      </div>
+    </div>
+
+    <button class="spin-btn" id="spin-btn">XOAY RUBIK NGAY</button>
+
+    <div class="result-box" id="result-box">
+      <span class="label">Kết quả sẽ hiển thị tại đây</span>
+      <span class="value" id="result-value">—</span>
+    </div>
+  </main>
+
+  <section class="history">
+    <div class="history-header">
+      <h2>Lịch sử xoay (<span id="history-count">0</span>)</h2>
+      <button class="link-btn" id="reset-game">Reset lượt & lịch sử</button>
+    </div>
+    <div class="history-list" id="history-list">
+      <span style="color: var(--muted); font-size: 0.85rem;">Chưa có lượt xoay nào.</span>
+    </div>
+  </section>
+<!-- MODAL CÀI ĐẶT KỊCH BẢN -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⚙️ Cài đặt kết quả theo lượt</h3>
+        <button class="icon-btn" id="close-settings" style="width:34px;height:34px;font-size:1rem;">✕</button>
+      </div>
+      <p class="modal-desc">
+        Chọn số thứ tự lượt xoay và kết quả muốn ra. Nếu lượt nào không được cài đặt, hệ thống sẽ xoay ngẫu nhiên trong 4 phần thưởng. Mọi cài đặt tự động lưu trên trình duyệt.
+      </p>
+
+      <div class="form-row">
+        <input type="number" id="rule-turn" min="1" placeholder="Lượt số..." />
+        <select id="rule-outcome">
+          <option value="1 key">1 key</option>
+          <option value="2 key">2 key</option>
+          <option value="5 key">5 key</option>
+          <option value="nịt">Nịt</option>
+        </select>
+        <button class="btn-small" id="add-rule">Lưu</button>
+      </div>
+
+      <div class="rule-list" id="rule-list"></div>
+
+      <div class="modal-footer">
+        <button class="btn-danger" id="clear-rules">Xóa toàn bộ kịch bản</button>
+        <span style="font-size:0.78rem;color:var(--muted);">Tự động lưu (localStorage)</span>
+      </div>
+    </div>
+  </div>
+// Sound effects (Web Audio API)
+    function playTone(freq, duration, type = 'sine', vol = 0.08) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // Confetti effect
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx2d = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function fireConfetti() {
+      const colors = ['#38bdf8', '#4ade80', '#facc15', '#f472b6', '#ffffff'];
+      for (let i = 0; i < 70; i++) {
+        particles.push({
+          x: canvas.width / 2,
+          y: canvas.height / 2,
+          vx: (Math.random() - 0.5) * 14,
+          vy: (Math.random() - 0.8) * 14,
+          size: Math.random() * 6 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 90
+        });
+      }
+      requestAnimationFrame(updateConfetti);
+    }
+
+    function updateConfetti() {
+      ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      particles = particles.filter(p => p.life > 0);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.3;
+        p.life--;
+        ctx2d.fillStyle = p.color;
+        ctx2d.globalAlpha = Math.max(0, p.life / 90);
+        ctx2d.fillRect(p.x, p.y, p.size, p.size);
+      });
+      ctx2d.globalAlpha = 1;
+      if (particles.length > 0) requestAnimationFrame(updateConfetti);
+    }
+// Reset game
+    document.getElementById('reset-game').addEventListener('click', () => {
+      if (spinning) return;
+      turnCount = 0;
+      history = [];
+      saveState();
+      renderUI();
+      resultValueEl.textContent = '—';
+      resultValueEl.style.color = 'var(--text)';
+      resultBoxEl.style.borderColor = 'var(--border)';
+    });
+
+    // Modal handlers
+    document.getElementById('open-settings').addEventListener('click', () => {
+      ruleTurnInput.value = turnCount + 1;
+      renderRules();
+      modalBackdrop.classList.add('open');
+    });
+    document.getElementById('close-settings').addEventListener('click', () => modalBackdrop.classList.remove('open'));
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.classList.remove('open');
+    });
+
+    document.getElementById('add-rule').addEventListener('click', () => {
+      const t = parseInt(ruleTurnInput.value, 10);
+      if (!t || t < 1) return;
+      rules[t] = ruleOutcomeSelect.value;
+      saveState();
+      renderRules();
+      ruleTurnInput.value = t + 1;
+    });
+
+    document.getElementById('clear-rules').addEventListener('click', () => {
+      rules = {};
+      saveState();
+      renderRules();
+    });
+
+    renderUI();
+  </script>
+</body>
+</html>
